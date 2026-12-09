@@ -12,7 +12,7 @@ description: >-
   branch/space scoping, and error-code discipline.
 license: MIT
 metadata:
-  strata-core-rev: "87fa1a9c3566a737ae99f9058aaf573da3019d78"
+  strata-core-rev: "991799c3143797639b19c3306eda1a1f797e3ee1"
   cli-version-range: "1.x"
 ---
 
@@ -249,7 +249,9 @@ Codes you will actually meet:
 |---|---|
 | `not_found.engine.branch` | the `branch` argument names a branch that does not exist — check `strata_branch_list` |
 | `already_exists.engine.branch` | the branch name for a create/fork is already taken |
-| `history_unavailable.engine.persistence_history` | `as_of`, history, or a fork anchor points outside retained history — pick a newer timestamp |
+| `history_unavailable.engine.after_latest_commit` | `as_of`, `as_of_time`, or a fork anchor is past the branch's latest commit (`as_of_time: now` lands here) — send no clock to read the latest state |
+| `history_unavailable.engine.before_first_commit` | `as_of`, `as_of_time`, or a fork anchor is before the branch's first commit — pick a later point |
+| `history_unavailable.engine.persistence_history` | the history asked for was pruned — pick a newer timestamp (before engine 1.2.8 this also covered the two codes above) |
 | `invalid_argument.engine.kv_key` | the key is invalid (for example, empty) |
 | `invalid_argument.executor.as_of_conflict` | `as_of` and `as_of_time` were both supplied — pick one clock |
 | `access_denied.executor.read_only_session` | this session is read-only and the command writes — reconnect writable |

@@ -57,7 +57,10 @@ per-code pages above).
 - [`failed_precondition.executor.hub_clone`](https://stratadb.org/e/failed_precondition.executor.hub_clone)
 
 ## history_unavailable
+- [`history_unavailable.engine.after_latest_commit`](https://stratadb.org/e/history_unavailable.engine.after_latest_commit)
+- [`history_unavailable.engine.before_first_commit`](https://stratadb.org/e/history_unavailable.engine.before_first_commit)
 - [`history_unavailable.engine.persistence_history`](https://stratadb.org/e/history_unavailable.engine.persistence_history)
+- [`history_unavailable.engine.undated_history`](https://stratadb.org/e/history_unavailable.engine.undated_history)
 
 ## inference
 - [`inference.download_disabled`](https://stratadb.org/e/inference.download_disabled)

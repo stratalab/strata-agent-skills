@@ -36,7 +36,7 @@ the Strata IDL at the rev pinned in this skill's frontmatter.
 | [`branch_delete`](https://stratadb.org/docs/branch/delete) | write | Delete an active branch and release its storage claims. |
 | [`branch_diff`](https://stratadb.org/docs/branch/diff) | read | Compare two branches and report the entities that differ across every primitive. |
 | [`branch_fork_current`](https://stratadb.org/docs/branch/fork) | write | Fork a new branch from the current head of a source branch. |
-| [`branch_fork_at_timestamp`](https://stratadb.org/docs/branch/fork_at_timestamp) | write | Fork a new branch from a retained source timestamp. |
+| [`branch_fork_at_timestamp`](https://stratadb.org/docs/branch/fork_at_timestamp) | write | Fork a new branch from a retained source commit timestamp. |
 | [`branch_fork_at_version`](https://stratadb.org/docs/branch/fork_at_version) | write | Fork a new branch from a retained source commit version. |
 | [`branch_get`](https://stratadb.org/docs/branch/get) | read | Read one branch summary by name. |
 | [`branch_list`](https://stratadb.org/docs/branch/list) | read | List active branches with their lineage facts. |

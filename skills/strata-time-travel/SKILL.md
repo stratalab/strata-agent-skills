@@ -13,7 +13,7 @@ description: >-
   copying data, and event-chain verification.
 license: MIT
 metadata:
-  strata-core-rev: "87fa1a9c3566a737ae99f9058aaf573da3019d78"
+  strata-core-rev: "991799c3143797639b19c3306eda1a1f797e3ee1"
   cli-version-range: "1.x"
 ---
 
@@ -64,10 +64,10 @@ through `strata_command` with the raw wire command:
 - **event** — `event_count`, `event_get`, `event_list`, `event_list_types`
 - **graph** — `graph_bfs`, `graph_cdlp`, `graph_lcc`, `graph_pagerank`, `graph_sssp`, `graph_wcc`, `graph_bindings_for_entity`, `graph_get_edge`, `graph_list`, `graph_get_meta`, `graph_neighbors`, `graph_get_node`, `graph_list_nodes`, `graph_nodes_by_type`, `graph_get_ontology`, `graph_ontology_summary`
 - **json** — `json_batch_get`, `json_count`, `json_get`, `json_list`
-- **kv** — `kv_count`, `kv_get`, `kv_list`
+- **kv** — `kv_batch_get`, `kv_count`, `kv_get`, `kv_list`
 - **vector** — `vector_count`, `vector_get`, `vector_index_query`, `vector_list_keys`, `vector_query`
 
-All 32 accept **both** `as_of` (commit timeline) and `as_of_time` (wall clock) — one or the other, never both in one call.
+All 33 accept **both** `as_of` (commit timeline) and `as_of_time` (wall clock) — one or the other, never both in one call.
 <!-- generated:end asof-commands -->
 
 ## Reading the trail: history
@@ -107,32 +107,43 @@ A key with no history is an ordinary miss (empty/absent result), not an
 error. From MCP these commands go through `strata_command` with wire base64
 keys: `{ "command": { "type": "kv_history", "key": "bm90ZXM=" } }`.
 
-## Retention and the dated window: the one error to plan for
+## Outside the history: one error class to plan for
 
-History is retained, not infinite, and the wall clock reaches a narrower
-window still. Asking for a moment outside either — an old `as_of`, a pruned
-history row, a fork anchor too far back, or an `as_of_time` outside the
-branch's dated history — returns:
+A branch's history has a first commit and a latest one, the wall clock reaches
+a narrower window still, and old versions can be pruned. A read, a history
+call, or a fork anchor aimed outside any of these returns the
+`history_unavailable` class, and since engine 1.2.8 the code names what was
+missed:
+
+| Code | The point asked for is | Do instead |
+|---|---|---|
+| `history_unavailable.engine.after_latest_commit` | after the branch's latest commit | send no clock to read the latest state; a later point never clamps to it |
+| `history_unavailable.engine.before_first_commit` | before the branch's first commit | pick a point at or after it — `as_of_time` is when a commit was made, not a time inside the data |
+| `history_unavailable.engine.undated_history` | an `as_of_time` among commits that record no wall-clock time | use `as_of` with a commit's `timestamp` |
+| `history_unavailable.engine.persistence_history` | history that was pruned | pick a newer timestamp |
 
 ```json
-{ "code": "history_unavailable.engine.persistence_history",
+{ "code": "history_unavailable.engine.after_latest_commit",
   "class": "history_unavailable",
   "retryable": true, "retry_policy": "after_state_change" }
 ```
 
-It is **never** a `not_found`: the data existed, the window moved past it. Do
-not retry the same request in a loop (`after_state_change` means the answer
-changes only if retention state does). Recover by choosing a newer timestamp —
-from history rows or a later receipt — or by falling back to a current-state
-read and saying so.
+Before 1.2.8 all four were `persistence_history`, so match the **class** if you
+may meet an older engine and read the code to choose the remedy. It is
+**never** a `not_found`. Do not retry the same request in a loop:
+`after_latest_commit` and `persistence_history` are `after_state_change` (the
+answer changes only if the branch commits again, or retention state does), and
+the other two are `never`. Recover by choosing a timestamp from history rows
+or a receipt, or by falling back to a current-state read and saying so.
 
-**`as_of_time` does not clamp, at either end.** This is the trap:
+**Neither clock clamps, at either end.** This is the trap:
 
 ```
-as_of_time = <now>                  ->  history_unavailable  (now is past the newest commit)
-as_of_time = <yesterday>            ->  history_unavailable  on a database created today
+as_of_time = <now>                  ->  after_latest_commit   (now is past the newest commit)
+as_of_time = <yesterday>            ->  before_first_commit   on a database created today
 as_of_time = <a committed_at>       ->  that commit
 as_of_time = <between two commits>  ->  the older one
+as_of      = <latest timestamp + 1> ->  after_latest_commit
 ```
 
 Two consequences worth internalizing before you write the call:

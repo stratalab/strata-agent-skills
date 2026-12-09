@@ -14,7 +14,7 @@ description: >-
   codes.
 license: MIT
 metadata:
-  strata-core-rev: "87fa1a9c3566a737ae99f9058aaf573da3019d78"
+  strata-core-rev: "991799c3143797639b19c3306eda1a1f797e3ee1"
   cli-version-range: "1.x"
 ---
 
@@ -44,10 +44,12 @@ not data. The default branch is named `default` (not `main`).
 3. **A new branch is empty or a fork.** `branch_create` makes an empty root
    branch sharing no history. Forks start from a source branch at its head, a
    version, or a timestamp.
-4. **The `default` branch cannot be deleted**, and neither is a branch another
-   branch was forked from while that fork lives —
-   `failed_precondition.engine.branch_has_children` (engine 1.2.3; it used to
-   read as a retry-later failure). Delete the children first.
+4. **The `default` branch cannot be deleted.** A branch another branch was
+   forked from can be, while that fork lives (engine 1.2.8): a fork is durable
+   from the moment it is made and keeps its inherited data and history without
+   its source. Engines 1.2.3 to 1.2.7 refused this on a durable database with
+   `failed_precondition.engine.branch_has_children`; if you meet that code,
+   delete the children first.
 
 ## Patterns
 
@@ -73,7 +75,7 @@ not data. The default branch is named `default` (not `main`).
 | [`branch_delete`](https://stratadb.org/docs/branch/delete) | `strata_command` | Delete an active branch and release its storage claims. |
 | [`branch_diff`](https://stratadb.org/docs/branch/diff) | `strata_command` | Compare two branches and report the entities that differ across every primitive. |
 | [`branch_fork_current`](https://stratadb.org/docs/branch/fork) | `strata_branch_fork` | Fork a new branch from the current head of a source branch. |
-| [`branch_fork_at_timestamp`](https://stratadb.org/docs/branch/fork_at_timestamp) | `strata_branch_fork` (`timestamp`) | Fork a new branch from a retained source timestamp. |
+| [`branch_fork_at_timestamp`](https://stratadb.org/docs/branch/fork_at_timestamp) | `strata_branch_fork` (`timestamp`) | Fork a new branch from a retained source commit timestamp. |
 | [`branch_fork_at_version`](https://stratadb.org/docs/branch/fork_at_version) | `strata_branch_fork` (`version`) | Fork a new branch from a retained source commit version. |
 | [`branch_get`](https://stratadb.org/docs/branch/get) | `strata_command` | Read one branch summary by name. |
 | [`branch_list`](https://stratadb.org/docs/branch/list) | `strata_branch_list` | List active branches with their lineage facts. |
@@ -84,9 +86,11 @@ not data. The default branch is named `default` (not `main`).
 `strata_branch_fork` selects the wire variant from its anchor arguments: no
 anchor forks the source's current head; `version` forks at that commit
 version; `timestamp` forks at that commit timestamp; passing both is an
-input error. Fork anchors must lie within retained history — outside it you
-get `history_unavailable.engine.persistence_history` (see
-`strata-time-travel`).
+input error. Fork anchors must lie within the source's history. Before its
+first commit you get `history_unavailable.engine.before_first_commit`; after
+its latest, `…after_latest_commit` — the anchor is refused, it does not fork
+the current state. A pruned point is `…persistence_history`, which before
+engine 1.2.8 covered all three (see `strata-time-travel`).
 
 **Anchors take the commit clock only.** Reads gained a wall-clock argument
 (`as_of_time`) in engine 1.2.1, but `branch_fork_at_timestamp` did not: its
@@ -136,6 +140,8 @@ tools; send them through `strata_command`:
 - [`already_exists.engine.branch`](https://stratadb.org/e/already_exists.engine.branch)
 - [`conflict.engine.promotion`](https://stratadb.org/e/conflict.engine.promotion)
 - [`failed_precondition.engine.runtime_closed`](https://stratadb.org/e/failed_precondition.engine.runtime_closed)
+- [`history_unavailable.engine.after_latest_commit`](https://stratadb.org/e/history_unavailable.engine.after_latest_commit)
+- [`history_unavailable.engine.before_first_commit`](https://stratadb.org/e/history_unavailable.engine.before_first_commit)
 - [`history_unavailable.engine.persistence_history`](https://stratadb.org/e/history_unavailable.engine.persistence_history)
 - [`invalid_argument.engine.branch_delete`](https://stratadb.org/e/invalid_argument.engine.branch_delete)
 - [`invalid_argument.engine.branch_name`](https://stratadb.org/e/invalid_argument.engine.branch_name)
